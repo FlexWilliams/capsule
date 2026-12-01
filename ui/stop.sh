@@ -1,3 +1,3 @@
 #!/bin/bash
 
-podman stop capsule
+podman rm -f capsule
