@@ -21,7 +21,7 @@
 
 <h2 class="text-center text-2xl text-text">My Favorites</h2>
 
-<ul class="h-full p-4">
+<ul class="h-full overflow-y-auto p-4 pb-8">
 	<!-- TODO: show loading indicator-->
 	{#each favorites as fav (`${fav.podcastId}-${fav.episodeId}`)}
 		<li class="relative mb-4 flex h-35 flex-col rounded-md bg-card p-4 text-text shadow-md">
