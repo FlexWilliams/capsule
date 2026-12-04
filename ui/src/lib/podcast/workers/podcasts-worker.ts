@@ -52,12 +52,15 @@ async function saveToMyPodcasts(podcast: Podcast): Promise<void> {
 
 		const { id, name, rssUrl, imageUrl } = podcast;
 
+		const now = new Date().toISOString();
+
 		const podcastMeta: PodcastMeta = {
 			id,
 			name,
 			rssUrl,
 			imageUrl,
-			lastVisit: new Date().toISOString()
+			lastVisit: now,
+			lastFetchDate: now
 		};
 
 		myPodcasts.push(podcastMeta);
@@ -89,6 +92,91 @@ async function saveToMyPodcasts(podcast: Podcast): Promise<void> {
 	}
 }
 
+async function fetchLatestEpisodes(podcast: Podcast, limit: number): Promise<void> {
+	WorkerLogger.log(`[PodcastsWorker] Fetching latest episodes for podcast: ${podcast?.name}.`);
+
+	const { id, name, rssUrl, imageUrl } = podcast;
+
+	const response = await fetch(`/api/rss`, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json'
+		},
+		body: JSON.stringify({ rssUrl })
+	});
+
+	if (!response.ok) {
+		WorkerLogger.error(
+			`[PodcastsWorker] Unable to fetch the latest episodes for podcast: ${podcast?.name}.`
+		);
+
+		return;
+	}
+
+	const updatedPodcast = (await response.json()) as Podcast;
+
+	if (!updatedPodcast) {
+		WorkerLogger.error(
+			`[PodcastsWorker] Unable to fetch the latest episodes for podcast, invalid response from api.`
+		);
+
+		return;
+	}
+
+	if (
+		updatedPodcast.episodes &&
+		podcast.episodes &&
+		updatedPodcast.episodes.length > podcast.episodes.length
+	) {
+		const difference = Math.floor(updatedPodcast.episodes.length - podcast.episodes.length);
+
+		WorkerLogger.log(
+			`[PodcastsWorker] ${difference} new episodes for podcast: ${podcast?.name}. Updating episode list...`
+		);
+
+		await StorageService.saveObject(generatePodcastKey(podcast.id), updatedPodcast);
+	}
+
+	let myPodcasts = (await StorageService.getListFromStorage(myPodcastsStorageKey)) as PodcastMeta[];
+
+	myPodcasts = myPodcasts ? myPodcasts : [];
+
+	const index = myPodcasts.findIndex((p) => p.id === podcast.id);
+
+	if (index !== -1) {
+		const now = new Date().toISOString();
+
+		const podcastMeta: PodcastMeta = {
+			id,
+			name,
+			rssUrl,
+			imageUrl,
+			lastVisit: now,
+			lastFetchDate: now
+		};
+
+		myPodcasts[index] = podcastMeta;
+
+		await StorageService.saveListToStorage(myPodcastsStorageKey, myPodcasts);
+	} else {
+		WorkerLogger.error(
+			`[PodcastsWorker] Podcast meta object doesn't exist for podcast: ${podcast?.name}. Unable to update meta.`
+		);
+	}
+
+	if (updatedPodcast.episodes) {
+		updatedPodcast.episodes = updatedPodcast.episodes.slice(0, limit);
+	}
+
+	const workerResponse: PodcastsWorkerResponse = {
+		newEpisodes: {
+			podcast: updatedPodcast
+		}
+	};
+
+	postMessage(workerResponse);
+}
+
 async function fetchPodcast(podcastId: string, limit: number = 100): Promise<void> {
 	try {
 		const podcast = (await StorageService.getObject(generatePodcastKey(podcastId))) as Podcast;
@@ -109,6 +197,8 @@ async function fetchPodcast(podcastId: string, limit: number = 100): Promise<voi
 		};
 
 		postMessage(response);
+
+		fetchLatestEpisodes(podcast, limit);
 	} catch (e) {
 		const error = `${JSON.stringify(e)}`;
 

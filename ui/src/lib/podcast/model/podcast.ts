@@ -31,6 +31,7 @@ export interface PodcastMeta {
 	rssUrl: string;
 	imageUrl?: string;
 	lastVisit?: string;
+	lastFetchDate?: string;
 }
 
 export interface EpisodeMarker {

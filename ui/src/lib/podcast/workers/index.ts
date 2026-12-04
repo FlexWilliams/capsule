@@ -110,10 +110,15 @@ export type RemoveFavoriteEpisodeResponse = {
 	error?: WorkerErrorResponse;
 };
 
+export type FetchNewEpisodesResponse = {
+	podcast: Podcast;
+};
+
 export type PodcastsWorkerResponse = {
 	saveToMyPodcasts?: SaveToMyPodcastsResponse;
 	fetchPodcast?: FetchPodcastResponse;
 	fetchMyPodcasts?: FetchMyPodcastsResponse;
+	newEpisodes?: FetchNewEpisodesResponse;
 	updatePodcastMeta?: UpdatePodcastMetaResponse;
 	unsubscribe?: UnsubscribeResponse;
 	fetchEpisodeActivity?: FetchEpisodeActivityResponse;

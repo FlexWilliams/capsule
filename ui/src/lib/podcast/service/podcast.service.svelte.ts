@@ -2,6 +2,7 @@ import { Logger } from '#lib/logging/logger.ts';
 import { SvelteDate } from 'svelte/reactivity';
 import type { FavoriteEpisode, Podcast, PodcastEpisodeActivity } from '../model/podcast';
 import {
+	podcastState,
 	podcastState$$setEpisodeActivity,
 	podcastState$$setFavorites,
 	podcastState$$setLoadingEpisodeActivity,
@@ -29,7 +30,8 @@ export class PodcastService {
 			updateEpisodeActivity,
 			fetchMyFavorites,
 			favoriteEpisode,
-			removeFavoriteEpisode
+			removeFavoriteEpisode,
+			newEpisodes
 		} = e.data;
 
 		if (saveToMyPodcasts) {
@@ -129,6 +131,19 @@ export class PodcastService {
 				podcastState$$setFavorites(favorites);
 
 				Logger.debug(`Removed episode from favorites.`);
+			}
+		} else if (newEpisodes) {
+			const { podcast } = newEpisodes;
+
+			if (podcast) {
+				Logger.log(`New episodes for podcast: ${podcast?.name}. Updating...`);
+
+				// TODO: UX: add response time choke or loading indicator to not 'flash'
+				// episode list without informing user!
+
+				if (podcastState.selectedPodcast?.id === podcast.id) {
+					podcastState$$setSelectedPodcast(podcast);
+				}
 			}
 		}
 	}
